@@ -19,11 +19,32 @@ const makeStyles = (colors: AppColors) => StyleSheet.create({
 
   // Header
   header: {
-    backgroundColor: colors.surface,
-    paddingBottom: spacing.sm,
+    backgroundColor: colors.surfaceWhite,
+    paddingBottom: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     gap: spacing.md,
+    overflow: 'hidden',
+  },
+  headerWash: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: colors.primary + '12',
+    top: -72,
+    right: -88,
+  },
+  headerCompass: {
+    position: 'absolute',
+    width: 124,
+    height: 124,
+    borderRadius: 62,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.secondary + '30',
+    bottom: -42,
+    left: spacing.lg,
   },
   headerRow: {
     flexDirection: 'row',
@@ -42,8 +63,10 @@ const makeStyles = (colors: AppColors) => StyleSheet.create({
     gap: 2,
   },
   title: {
-    ...typography.h1,
+    fontFamily: 'DMSerifDisplay_400Regular',
+    fontSize: 34,
     color: colors.textPrimary,
+    lineHeight: 38,
   },
   subtitle: {
     ...typography.caption,
@@ -85,22 +108,25 @@ const makeStyles = (colors: AppColors) => StyleSheet.create({
   // Arc card
   card: {
     backgroundColor: colors.surfaceWhite,
-    borderRadius: 20,
+    borderRadius: 26,
     overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.1,
+    shadowRadius: 18,
+    elevation: 5,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.xs,
   },
   cardImage: {
     height: 185,
     overflow: 'hidden',
-    borderRadius: 20,
+    borderRadius: 22,
   },
   cardImageFallback: {
     height: 185,
-    borderRadius: 20,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
@@ -110,7 +136,7 @@ const makeStyles = (colors: AppColors) => StyleSheet.create({
     justifyContent: 'space-between',
     padding: spacing.md,
     paddingBottom: spacing.md,
-    borderRadius: 20,
+    borderRadius: 22,
   },
   cardImageTitle: {
     fontFamily: 'DMSerifDisplay_400Regular',
@@ -125,6 +151,25 @@ const makeStyles = (colors: AppColors) => StyleSheet.create({
     paddingVertical: 4,
     alignSelf: 'flex-start',
   },
+  stampMark: {
+    position: 'absolute',
+    top: spacing.md,
+    right: spacing.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255,255,255,0.66)',
+    borderRadius: 16,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    transform: [{ rotate: '7deg' }],
+  },
+  stampMarkText: {
+    fontFamily: 'SpaceGrotesk_700Bold',
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.9)',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
   worldPillText: {
     ...typography.label,
     color: 'white',
@@ -132,8 +177,15 @@ const makeStyles = (colors: AppColors) => StyleSheet.create({
   },
   cardBody: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: 6,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+  },
+  cardKicker: {
+    fontFamily: 'SpaceGrotesk_700Bold',
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
   },
   cardTitle: {
     ...typography.body,
@@ -214,6 +266,8 @@ export default function ArcBrowseScreen() {
     <View style={styles.container}>
       {/* Fixed header + filter chips */}
       <View style={[styles.header, { paddingTop: top + spacing.md }]}>
+        <View pointerEvents="none" style={styles.headerWash} />
+        <View pointerEvents="none" style={styles.headerCompass} />
         <View style={styles.headerRow}>
           <Pressable onPress={() => router.back()} style={styles.backLink}>
             <Text style={styles.backLinkText}>←</Text>
@@ -294,7 +348,7 @@ function ArcCard({ arc, styles, colors }: { arc: ArcPin; styles: ReturnType<type
           source={{ uri: arc.coverImage }}
           style={styles.cardImage}
           resizeMode="cover"
-          imageStyle={{ borderRadius: 20 }}
+          imageStyle={{ borderRadius: 22 }}
         >
           <LinearGradient
             colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']}
@@ -303,12 +357,18 @@ function ArcCard({ arc, styles, colors }: { arc: ArcPin; styles: ReturnType<type
             <View style={[styles.worldPill, { backgroundColor: worldColor }]}>
               <Text style={styles.worldPillText}>{WORLD_EMOJI[arc.worldType]}  {arc.worldType}</Text>
             </View>
+            <View style={styles.stampMark}>
+              <Text style={styles.stampMarkText}>Route</Text>
+            </View>
             <Text style={styles.cardImageTitle} numberOfLines={2}>{arc.title}</Text>
           </LinearGradient>
         </ImageBackground>
       ) : (
         <View style={[styles.cardImageFallback, { backgroundColor: worldColor + '20' }]}>
           <Text style={styles.cardFallbackEmoji}>{WORLD_EMOJI[arc.worldType] ?? '✨'}</Text>
+          <View style={[styles.stampMark, { borderColor: worldColor + '99' }]}>
+            <Text style={[styles.stampMarkText, { color: worldColor }]}>Route</Text>
+          </View>
           <View style={[styles.worldPill, { backgroundColor: worldColor, position: 'absolute', bottom: spacing.md, left: spacing.md }]}>
             <Text style={styles.worldPillText}>{WORLD_EMOJI[arc.worldType]}  {arc.worldType}</Text>
           </View>
@@ -319,6 +379,7 @@ function ArcCard({ arc, styles, colors }: { arc: ArcPin; styles: ReturnType<type
       )}
 
       <View style={styles.cardBody}>
+        <Text style={[styles.cardKicker, { color: worldColor }]}>Field route</Text>
         {arc.coverImage && (
           <Text style={styles.cardTitle} numberOfLines={1}>{arc.title}</Text>
         )}
