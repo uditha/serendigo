@@ -193,7 +193,7 @@ export default function PartnerDetailScreen() {
   if (isLoading || !partner) {
     return (
       <View style={styles.container}>
-        <View style={[styles.heroFallback, { backgroundColor: colors.border + '40', height: 120 }]} />
+        <View style={{ backgroundColor: colors.border + '40', height: 120 }} />
         <View style={{ padding: spacing.lg, gap: spacing.md }}>
           {[180, 120, 80].map((w, i) => (
             <View key={i} style={{ width: w, height: 14, borderRadius: 7, backgroundColor: colors.border }} />

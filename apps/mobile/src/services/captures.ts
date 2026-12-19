@@ -1,17 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useAuthStore } from '@/src/stores/authStore'
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL
-
-async function getToken(): Promise<string | null> {
-  try {
-    const raw = await AsyncStorage.getItem('auth-storage')
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    return parsed?.state?.token ?? null
-  } catch {
-    return null
-  }
-}
 
 export interface BadgeEarned {
   id: string
@@ -38,7 +27,7 @@ export async function submitCapture(params: {
   note?: string
   isPublic?: boolean
 }): Promise<CaptureResult> {
-  const token = await getToken()
+  const token = useAuthStore.getState().token
 
   const form = new FormData()
   form.append('chapterId', params.chapterId)

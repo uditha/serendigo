@@ -1,329 +1,159 @@
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { CircleDollarSign, MapPin } from 'lucide-react-native'
-import { useLocalSearchParams, router } from 'expo-router'
+import { useState } from 'react'
+import { Image, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
+import { Feather } from '@expo/vector-icons'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQuery } from '@tanstack/react-query'
 import { fetchFromApi } from '@/src/services/api'
-import { spacing, typography, AppColors } from '@/src/theme'
-import { useTheme } from '@/src/hooks/useTheme'
-import { WORLD_COLORS, WORLD_EMOJI } from '@/src/constants/world'
+import { useAuthStore } from '@/src/stores/authStore'
+import { Action, goBack, ink, lime, Message, muted, paper, Round, s, useStatus } from '@/src/inside/ui'
 
-interface CaptureEntry {
+interface Capture {
   id: string
   photoUrl: string
   note: string | null
   coinsEarned: number
   capturedAt: string
+  isPublic?: boolean
 }
-
-interface ChapterEntry {
+interface Entry {
   id: string
   order: number
   title: string
   coinReward: number
-  capture: CaptureEntry | null
+  capture: Capture | null
 }
-
-interface MyCapturesData {
+interface MyCaptures {
   arc: { id: string; title: string; worldType: string }
-  chapters: ChapterEntry[]
+  chapters: Entry[]
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })
+function Memory({ item, capture }: { item: Entry; capture: Capture }) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <View style={[s.divider, { paddingVertical: 24, gap: 12 }]}>
+      <View style={s.split}>
+        <Text style={s.kicker}>
+          {new Date(capture.capturedAt).toLocaleDateString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })}
+        </Text>
+        {typeof capture.isPublic === 'boolean' && (
+          <View style={s.row}>
+            <Feather name={capture.isPublic ? 'globe' : 'lock'} color={muted} size={14} />
+            <Text style={s.meta}>{capture.isPublic ? 'Community' : 'Private'}</Text>
+          </View>
+        )}
+      </View>
+      <View
+        style={[
+          s.center,
+          { borderRadius: 22, overflow: 'hidden', aspectRatio: 1.22, backgroundColor: paper },
+        ]}
+      >
+        {failed ? (
+          <Text style={s.meta}>Photo unavailable</Text>
+        ) : (
+          <Image
+            source={{ uri: capture.photoUrl }}
+            accessibilityLabel={item.title}
+            style={{ width: '100%', height: '100%' }}
+            onError={() => setFailed(true)}
+          />
+        )}
+      </View>
+      <Text style={[s.h3, { fontSize: 23, lineHeight: 29 }]}>{item.title}</Text>
+      {!!capture.note && <Text style={s.body}>{capture.note}</Text>}
+      <View style={s.row}>
+        <Feather name="flag" size={15} color={muted} />
+        <Text style={s.meta}>Stop {String(item.order).padStart(2, '0')}</Text>
+        <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: muted }} />
+        <Text style={s.meta}>+{capture.coinsEarned} coins</Text>
+      </View>
+    </View>
+  )
 }
 
-const makeStyles = (colors: AppColors) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.surface,
-  },
-  header: {
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    borderBottomWidth: 1,
-    gap: spacing.sm,
-  },
-  backLink: { marginBottom: spacing.xs },
-  backLinkText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  worldBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: 20,
-  },
-  worldBadgeText: { ...typography.label },
-  title: {
-    ...typography.h1,
-    color: colors.textPrimary,
-  },
-  subtitle: {
-    ...typography.caption,
-    color: colors.textTertiary,
-  },
-
-  list: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-
-  // Captured card
-  card: {
-    backgroundColor: colors.surfaceWhite,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    overflow: 'hidden',
-  },
-  photo: {
-    width: '100%',
-    height: 180,
-  },
-  cardBody: {
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.xs,
-  },
-  orderBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.textTertiary + '40',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  orderText: {
-    ...typography.label,
-    color: 'white',
-  },
-  coinsBadge: {
-    backgroundColor: colors.coinGold + '20',
-    borderRadius: 10,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-  },
-  coinsText: {
-    ...typography.label,
-    color: colors.coinGold,
-    fontSize: 11,
-  },
-  chapterTitle: {
-    ...typography.h3,
-    color: colors.textPrimary,
-  },
-  note: {
-    ...typography.caption,
-    color: colors.textTertiary,
-    fontStyle: 'italic',
-  },
-  date: {
-    ...typography.label,
-    color: colors.textTertiary,
-    fontSize: 10,
-    marginTop: 2,
-  },
-
-  // Locked card
-  lockedCard: {
-    flexDirection: 'row',
-    backgroundColor: colors.surfaceWhite,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-    overflow: 'hidden',
-    opacity: 0.6,
-  },
-  lockedPhoto: {
-    width: 80,
-    backgroundColor: colors.textTertiary + '15',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  lockedTitle: {
-    ...typography.body,
-    color: colors.textSecondary,
-  },
-  lockedMeta: {
-    ...typography.caption,
-    color: colors.textTertiary,
-  },
-
-  // Skeleton
-  skeletonCard: {
-    flexDirection: 'row',
-    backgroundColor: colors.surfaceWhite,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-    height: 90,
-  },
-  skeletonPhoto: {
-    width: 90,
-    backgroundColor: colors.textTertiary + '20',
-  },
-
-  errorState: { padding: spacing.xl, alignItems: 'center' },
-  errorText: { ...typography.body, color: colors.textSecondary },
-})
-
-export default function ArcCapturesScreen() {
+export default function Captures() {
+  useStatus(false)
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { top } = useSafeAreaInsets()
-  const { colors } = useTheme()
-  const styles = makeStyles(colors)
-
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['arc-captures', id],
-    queryFn: () =>
-      fetchFromApi<{ success: boolean; data: MyCapturesData }>(`/api/arcs/${id}/my-captures`).then(
-        (r) => r.data,
-      ),
-    enabled: !!id,
+  const { top, bottom } = useSafeAreaInsets()
+  const userId = useAuthStore((state) => state.user?.id)
+  const { data, isLoading, isRefetching, error, refetch } = useQuery({
+    queryKey: ['arc-captures', id, userId],
+    queryFn: () => fetchFromApi<{ data: MyCaptures }>(`/api/arcs/${id}/my-captures`).then((r) => r.data),
+    enabled: !!id && !!userId,
   })
-
-  const worldColor = data ? (WORLD_COLORS[data.arc.worldType] ?? colors.primary) : colors.primary
-  const captured = data?.chapters.filter((c) => c.capture).length ?? 0
-  const total = data?.chapters.length ?? 0
-
+  if (!userId) return <Message title="Sign in to see your journal." back={goBack} />
+  if (!data)
+    return (
+      <Message
+        title={isLoading ? 'Loading photos…' : 'Could not open this journal'}
+        busy={isLoading}
+        retry={error ? () => refetch() : undefined}
+        back={goBack}
+      />
+    )
+  const entries = data.chapters
+    .flatMap((item) => (item.capture ? [{ item, capture: item.capture }] : []))
+    .sort((a, b) => Date.parse(b.capture.capturedAt) - Date.parse(a.capture.capturedAt))
+  const remaining = data.chapters.filter((c) => !c.capture)
   return (
-    <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xxl }}>
-
-        {/* Header */}
-        <View style={[styles.header, { borderBottomColor: worldColor + '40', paddingTop: top + spacing.md }]}>
-          <Pressable onPress={() => router.back()} style={styles.backLink}>
-            <Text style={styles.backLinkText}>← Your Story</Text>
-          </Pressable>
-
-          {data && (
-            <>
-              <View style={[styles.worldBadge, { backgroundColor: worldColor + '20' }]}>
-                <Text style={[styles.worldBadgeText, { color: worldColor }]}>
-                  {WORLD_EMOJI[data.arc.worldType]} {data.arc.worldType}
-                </Text>
-              </View>
-              <Text style={styles.title}>{data.arc.title}</Text>
-              <Text style={styles.subtitle}>
-                {captured} of {total} captured
-              </Text>
-            </>
-          )}
-
-          {isLoading && (
-            <>
-              <View style={{ width: 80, height: 12, borderRadius: 6, backgroundColor: colors.textTertiary + '30' }} />
-              <View style={{ width: '75%', height: 28, borderRadius: 6, backgroundColor: colors.textTertiary + '30' }} />
-              <View style={{ width: '40%', height: 14, borderRadius: 6, backgroundColor: colors.textTertiary + '30' }} />
-            </>
-          )}
-        </View>
-
-        {/* Chapter list */}
-        <View style={styles.list}>
-          {isLoading ? (
-            [0, 1, 2].map((i) => (
-              <View key={i} style={styles.skeletonCard}>
-                <View style={styles.skeletonPhoto} />
-                <View style={{ flex: 1, gap: spacing.sm, padding: spacing.md }}>
-                  <View style={{ width: '60%', height: 14, borderRadius: 6, backgroundColor: colors.textTertiary + '30' }} />
-                  <View style={{ width: '40%', height: 12, borderRadius: 6, backgroundColor: colors.textTertiary + '30' }} />
+    <View style={[s.fill, s.white, { paddingTop: top + 6 }]}>
+      <View style={[s.split, { paddingHorizontal: 15, paddingBottom: 12 }]}>
+        <Round label="Back" icon="arrow-left" light onPress={goBack} />
+        <Text style={s.h3}>Journal</Text>
+        <Round label="View route" icon="flag" active onPress={() => router.dismissTo(`/arc/${id}`)} />
+      </View>
+      <ScrollView
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        contentContainerStyle={[s.pad, { paddingBottom: bottom + 24 }]}
+      >
+        <Text style={s.kicker}>
+          {entries.length} of {data.chapters.length} stops · {data.arc.worldType}
+        </Text>
+        <Text style={[s.h2, { marginTop: 8 }]}>{data.arc.title}</Text>
+        {entries.map(({ item, capture }) => (
+          <Memory key={capture.id} item={item} capture={capture} />
+        ))}
+        {remaining.length > 0 ? (
+          <View style={{ gap: 6, marginTop: 24 }}>
+            <Text style={s.kicker}>Still to visit</Text>
+            {remaining.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                style={[s.row, s.divider, { paddingVertical: 15, gap: 12 }]}
+                onPress={() => router.push(`/arc/${id}/chapter/${item.id}`)}
+              >
+                <View
+                  style={[s.center, { width: 32, height: 32, borderRadius: 16, backgroundColor: lime }]}
+                >
+                  <Text style={s.label}>{item.order}</Text>
                 </View>
-              </View>
-            ))
-          ) : error ? (
-            <View style={styles.errorState}>
-              <Text style={styles.errorText}>Could not load captures</Text>
-            </View>
-          ) : (
-            data?.chapters.map((chapter) =>
-              chapter.capture ? (
-                <CapturedChapterCard
-                  key={chapter.id}
-                  chapter={chapter}
-                  capture={chapter.capture}
-                  worldColor={worldColor}
-                  styles={styles}
-                  colors={colors}
-                />
-              ) : (
-                <LockedChapterCard key={chapter.id} chapter={chapter} styles={styles} colors={colors} />
-              ),
-            )
-          )}
-        </View>
+                <View style={s.fill}>
+                  <Text style={s.h3}>{item.title}</Text>
+                  <Text style={s.meta}>{item.coinReward} coins</Text>
+                </View>
+                <Feather name="chevron-right" color={ink} size={18} />
+              </Pressable>
+            ))}
+          </View>
+        ) : (
+          <View style={{ marginTop: 24 }}>
+            <Action
+              dark
+              label="View collection"
+              onPress={() => {
+                router.dismissAll()
+                router.navigate('/(tabs)/passport')
+              }}
+            />
+          </View>
+        )}
       </ScrollView>
-    </View>
-  )
-}
-
-function CapturedChapterCard({
-  chapter,
-  capture,
-  worldColor,
-  styles,
-  colors,
-}: {
-  chapter: ChapterEntry
-  capture: CaptureEntry
-  worldColor: string
-  styles: ReturnType<typeof makeStyles>
-  colors: AppColors
-}) {
-  return (
-    <View style={[styles.card, { borderColor: worldColor + '40' }]}>
-      <Image source={{ uri: capture.photoUrl }} style={styles.photo} resizeMode="cover" />
-      <View style={styles.cardBody}>
-        <View style={styles.cardTop}>
-          <View style={[styles.orderBadge, { backgroundColor: worldColor }]}>
-            <Text style={styles.orderText}>{chapter.order}</Text>
-          </View>
-          <View style={styles.coinsBadge}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-              <Text style={styles.coinsText}>+{capture.coinsEarned}</Text>
-              <CircleDollarSign size={11} color={colors.coinGold} />
-            </View>
-          </View>
-        </View>
-        <Text style={styles.chapterTitle}>{chapter.title}</Text>
-        {capture.note ? (
-          <Text style={styles.note} numberOfLines={2}>"{capture.note}"</Text>
-        ) : null}
-        <Text style={styles.date}>{formatDate(capture.capturedAt)}</Text>
-      </View>
-    </View>
-  )
-}
-
-function LockedChapterCard({ chapter, styles, colors }: { chapter: ChapterEntry; styles: ReturnType<typeof makeStyles>; colors: AppColors }) {
-  return (
-    <View style={styles.lockedCard}>
-      <View style={styles.lockedPhoto}>
-        <MapPin size={24} color={colors.textTertiary} />
-      </View>
-      <View style={styles.cardBody}>
-        <View style={styles.orderBadge}>
-          <Text style={styles.orderText}>{chapter.order}</Text>
-        </View>
-        <Text style={styles.lockedTitle}>{chapter.title}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-          <Text style={styles.lockedMeta}>Not yet captured ·</Text>
-          <CircleDollarSign size={11} color={colors.textTertiary} />
-          <Text style={styles.lockedMeta}>{chapter.coinReward}</Text>
-        </View>
-      </View>
     </View>
   )
 }

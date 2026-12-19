@@ -8,7 +8,8 @@ import { useAuthStore } from '@/src/stores/authStore'
 // How notifications appear when app is in foreground
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: true,
     shouldSetBadge: false,
   }),
@@ -43,8 +44,8 @@ async function registerPushToken(): Promise<string | null> {
 
 export function usePushNotifications() {
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn)
-  const notificationListener = useRef<Notifications.EventSubscription>()
-  const responseListener = useRef<Notifications.EventSubscription>()
+  const notificationListener = useRef<Notifications.EventSubscription | null>(null)
+  const responseListener = useRef<Notifications.EventSubscription | null>(null)
 
   useEffect(() => {
     if (!isLoggedIn) return

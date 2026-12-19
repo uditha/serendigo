@@ -1,17 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useAuthStore } from '@/src/stores/authStore'
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL
-
-async function getToken(): Promise<string | null> {
-  try {
-    const raw = await AsyncStorage.getItem('auth-storage')
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    return parsed?.state?.token ?? null
-  } catch {
-    return null
-  }
-}
 
 export interface StoryXP {
   taste: number
@@ -45,7 +34,7 @@ export interface StoryData {
 }
 
 export async function fetchStory(): Promise<StoryData> {
-  const token = await getToken()
+  const token = useAuthStore.getState().token
   const response = await fetch(`${API_URL}/api/story`, {
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),

@@ -14,12 +14,12 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { usePushNotifications } from '@/src/hooks/usePushNotifications';
 import { useTheme } from '@/src/hooks/useTheme';
 import { OfflineBanner } from '@/src/components/OfflineBanner';
 import { onlineManager } from '@tanstack/react-query';
+import { apiOffline } from '@/src/hooks/useNetworkStatus';
 import NetInfo from '@react-native-community/netinfo';
 
 export { ErrorBoundary } from 'expo-router';
@@ -34,7 +34,7 @@ SplashScreen.preventAutoHideAsync();
 // and automatically refetch when connection returns
 onlineManager.setEventListener((setOnline) => {
   return NetInfo.addEventListener((state) => {
-    setOnline(!!state.isConnected && state.isInternetReachable !== false)
+    setOnline(!apiOffline(state))
   })
 })
 
@@ -70,6 +70,10 @@ export default function RootLayout() {
     SpaceGrotesk_500Medium,
     SpaceGrotesk_600SemiBold,
     SpaceGrotesk_700Bold,
+    ManropeMedium: require('../assets/inside/Manrope_500Medium.ttf'),
+    ManropeSemiBold: require('../assets/inside/Manrope_600SemiBold.ttf'),
+    ManropeBold: require('../assets/inside/Manrope_700Bold.ttf'),
+    ManropeExtraBold: require('../assets/inside/Manrope_800ExtraBold.ttf'),
     ...FontAwesome.font,
   });
 

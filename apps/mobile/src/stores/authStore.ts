@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL
 
-interface AuthUser {
+export interface AuthUser {
   id: string
   name: string
   email: string
@@ -54,7 +54,7 @@ export const useAuthStore = create<AuthState>()(
           })
           if (!res.ok) return
           const json = await res.json()
-          set((state) => ({ user: { ...state.user!, ...json.data } }))
+          if (token === get().token) set((state) => ({ user: { ...state.user!, ...json.data } }))
         } catch {
           // silently fail — stale data is better than a crash
         }

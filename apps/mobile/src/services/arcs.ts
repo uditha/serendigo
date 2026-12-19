@@ -1,4 +1,4 @@
-import { fetchFromApi } from './api'
+import { ApiError, fetchFromApi } from './api'
 
 export interface ArcProgress {
   id: string
@@ -12,14 +12,20 @@ export interface ArcProgress {
   isComplete: boolean
 }
 
-export function fetchArcProgress(arcId: string): Promise<ArcProgress> {
-  return fetchFromApi<{ success: boolean; data: ArcProgress }>(`/api/arcs/${arcId}/progress`).then(
-    (r) => r.data,
-  )
+export async function fetchArcProgress(arcId: string): Promise<ArcProgress | null> {
+  try {
+    const res = await fetchFromApi<{ data: ArcProgress }>(`/api/arcs/${arcId}/progress`)
+    return res.data
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  }
 }
 
-export function enrollInArc(arcId: string): Promise<ArcProgress> {
-  return fetchFromApi<{ success: boolean; data: ArcProgress }>(`/api/arcs/${arcId}/enroll`, {
-    method: 'POST',
-  }).then((r) => r.data)
+export async function enrollInArc(arcId: string) {
+  await fetchFromApi(`/api/arcs/${arcId}/enroll`, { method: 'POST' })
+  // Enrolment returns just the membership row. Read progress before deciding which stop to open.
+  const progress = await fetchArcProgress(arcId)
+  if (!progress) throw new Error('Could not confirm your progress. Try again.')
+  return progress
 }

@@ -1,301 +1,163 @@
-import { useRef, useState, useEffect } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { X, FlipHorizontal2 } from 'lucide-react-native';
-import { useLocalSearchParams, router } from 'expo-router';
-import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
-import * as Location from 'expo-location';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { spacing, typography, AppColors } from '@/src/theme'
-import { useTheme } from '@/src/hooks/useTheme'
+import { useRef, useState } from 'react'
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera'
+import { useIsFocused } from '@react-navigation/native'
+import { useLocalSearchParams, router } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Feather } from '@expo/vector-icons'
+import { Action, goBack, ink, lime, Message, Round, s, useStatus } from '@/src/inside/ui'
+import { useAuthStore } from '@/src/stores/authStore'
+import { usePhoto } from '@/src/inside/photo'
+import { selection } from '@/src/inside/journey'
 
-const CORNER_SIZE = 24;
-const CORNER_THICKNESS = 3;
-
-const makeStyles = (colors: AppColors) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-  center: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    gap: spacing.lg,
-    padding: spacing.lg,
-  },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: spacing.lg,
-  },
-  closeButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  flipButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  viewfinder: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  corner: {
-    position: 'absolute',
-    width: CORNER_SIZE,
-    height: CORNER_SIZE,
-    borderColor: 'white',
-  },
-  cornerTL: {
-    top: '25%',
-    left: '15%',
-    borderTopWidth: CORNER_THICKNESS,
-    borderLeftWidth: CORNER_THICKNESS,
-  },
-  cornerTR: {
-    top: '25%',
-    right: '15%',
-    borderTopWidth: CORNER_THICKNESS,
-    borderRightWidth: CORNER_THICKNESS,
-  },
-  cornerBL: {
-    bottom: '25%',
-    left: '15%',
-    borderBottomWidth: CORNER_THICKNESS,
-    borderLeftWidth: CORNER_THICKNESS,
-  },
-  cornerBR: {
-    bottom: '25%',
-    right: '15%',
-    borderBottomWidth: CORNER_THICKNESS,
-    borderRightWidth: CORNER_THICKNESS,
-  },
-  bottomBar: {
-    alignItems: 'center',
-    paddingBottom: spacing.xxl,
-    gap: spacing.lg,
-  },
-  hint: {
-    color: 'rgba(255,255,255,0.7)',
-    ...typography.caption,
-  },
-  captureButton: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: 'white',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 4,
-    borderColor: 'rgba(255,255,255,0.5)',
-  },
-  captureButtonDisabled: {
-    opacity: 0.6,
-  },
-  captureInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: 'white',
-  },
-  previewImage: {
-    flex: 1,
-    width: '100%',
-  },
-  previewActions: {
-    flexDirection: 'row',
-    backgroundColor: '#000',
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-  },
-  retakeButton: {
-    flex: 1,
-    borderWidth: 1.5,
-    borderColor: 'white',
-    borderRadius: 14,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-  },
-  retakeText: {
-    color: 'white',
-    ...typography.body,
-  },
-  submitButton: {
-    flex: 2,
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-  },
-  submitText: {
-    color: 'white',
-    ...typography.h3,
-  },
-  // Permission
-  permissionText: {
-    ...typography.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  permissionButton: {
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xl,
-  },
-  permissionButtonText: {
-    ...typography.h3,
-    color: 'white',
-  },
-  cancelLink: {
-    padding: spacing.sm,
-  },
-  cancelLinkText: {
-    ...typography.body,
-    color: colors.textSecondary,
-  },
-})
-
-export default function CaptureScreen() {
-  const { top, bottom } = useSafeAreaInsets();
-  const { colors } = useTheme()
-  const styles = makeStyles(colors)
-  const { chapterId } = useLocalSearchParams<{ chapterId: string }>();
-  const [permission, requestPermission] = useCameraPermissions();
-  const [locationPermission, requestLocationPermission] = Location.useForegroundPermissions();
-  const [facing, setFacing] = useState<CameraType>('back');
-  const [capturing, setCapturing] = useState(false);
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [captureError, setCaptureError] = useState(false);
-  const cameraRef = useRef<CameraView>(null);
-
-  useEffect(() => {
-    requestLocationPermission();
-  }, []);
-
-  const handleCapture = async () => {
-    if (!cameraRef.current || capturing) return;
-    setCapturing(true);
-    setCaptureError(false);
-    try {
-      const result = await cameraRef.current.takePictureAsync({ quality: 0.7 });
-      if (result) setPhoto(result.uri);
-    } catch {
-      setCaptureError(true);
-    } finally {
-      setCapturing(false);
-    }
-  };
-
-  const handleRetake = () => setPhoto(null);
-
-  const handleSubmit = async () => {
-    if (!photo) return;
-    router.push({
-      pathname: '/capture/submit',
-      params: { chapterId, photoUri: photo },
-    });
-  };
-
-  // Permission request
-  if (!permission) {
-    return <View style={styles.container} />;
-  }
-
-  if (!permission.granted) {
+export default function CameraScreen() {
+  useStatus(true)
+  const { arcId, chapterId } = selection(useLocalSearchParams())
+  const { top, bottom } = useSafeAreaInsets()
+  const user = useAuthStore((state) => state.user)
+  const setDraft = usePhoto((state) => state.setDraft)
+  const focused = useIsFocused()
+  const [permission, request] = useCameraPermissions()
+  const camera = useRef<CameraView>(null)
+  const [facing, setFacing] = useState<CameraType>('back')
+  const [grid, setGrid] = useState(false)
+  const [taking, setTaking] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  if (!user || !arcId || !chapterId)
+    return <Message title="Start from a signed-in route to check in." back={goBack} />
+  if (!permission) return <Message title="Opening camera…" busy back={goBack} />
+  if (!permission.granted)
     return (
-      <View style={[styles.container, styles.center, { paddingTop: top }]}>
-        <Text style={styles.permissionText}>Camera access is needed to capture moments</Text>
-        <Pressable style={styles.permissionButton} onPress={requestPermission}>
-          <Text style={styles.permissionButtonText}>Grant Camera Access</Text>
-        </Pressable>
-        <Pressable onPress={() => router.back()} style={styles.cancelLink}>
-          <Text style={styles.cancelLinkText}>Go back</Text>
-        </Pressable>
-      </View>
-    );
-  }
-
-  // Photo preview
-  if (photo) {
-    return (
-      <View style={styles.container}>
-        <Image source={{ uri: photo }} style={styles.previewImage} resizeMode="cover" />
-        <View style={styles.previewActions}>
-          <Pressable style={styles.retakeButton} onPress={handleRetake}>
-            <Text style={styles.retakeText}>Retake</Text>
-          </Pressable>
-          <Pressable style={styles.submitButton} onPress={handleSubmit}>
-            <Text style={styles.submitText}>Use this photo →</Text>
-          </Pressable>
+      <View style={[s.ink, s.fill, s.pad, { paddingTop: top + 12, paddingBottom: bottom + 24 }]}>
+        <Round icon="x" label="Close camera" onPress={goBack} />
+        <View style={[s.fill, s.stack, { justifyContent: 'center' }]}>
+          <Feather name="camera" size={48} color={lime} />
+          <Text style={[s.title, s.light]}>
+            One photo to check in<Text style={s.lime}>.</Text>
+          </Text>
+          <Text style={[s.body, s.light]}>
+            Use your camera to capture this stop. You’ll review the photo and choose who can see it
+            before sending.
+          </Text>
         </View>
+        <Action
+          label={permission.canAskAgain ? 'Allow camera' : 'Open settings'}
+          onPress={() => (permission.canAskAgain ? request() : Linking.openSettings())}
+        />
       </View>
-    );
+    )
+  async function shoot() {
+    if (!camera.current || !ready || taking || !user || !arcId || !chapterId) return
+    setTaking(true)
+    setError('')
+    try {
+      const shot = await camera.current.takePictureAsync({ quality: 0.88 })
+      if (!camera.current) return
+      if (!shot?.uri) throw Error('No photo')
+      setDraft({ uri: shot.uri, chapterId, arcId, userId: user.id, capturedAt: Date.now() })
+      router.replace('/capture/submit')
+    } catch {
+      setError('Couldn’t take a photo. Try again.')
+    } finally {
+      setTaking(false)
+    }
   }
-
-  // Camera view
   return (
-    <View style={styles.container}>
-      {/* Camera — no children, uses absolute overlay instead */}
-      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing={facing} />
-
-      {/* Overlay: top bar */}
-      <View style={[styles.topBar, { paddingTop: top + spacing.sm }]}>
-        <Pressable onPress={() => router.back()} style={styles.closeButton}>
-          <X size={18} color="white" />
-        </Pressable>
-        <Pressable
-          onPress={() => setFacing(f => f === 'back' ? 'front' : 'back')}
-          style={styles.flipButton}
-        >
-          <FlipHorizontal2 size={18} color="white" />
-        </Pressable>
+    <View style={[s.ink, s.fill, { paddingTop: top + 9, paddingBottom: Math.max(14, bottom) }]}>
+      <View style={[s.split, { paddingHorizontal: 22, paddingBottom: 18 }]}>
+        <Round icon="x" label="Close camera" onPress={goBack} />
+        <Text style={[s.light, s.label]}>Photo check-in</Text>
+        <Round
+          icon="grid"
+          active={grid}
+          label={grid ? 'Hide grid' : 'Show grid'}
+          onPress={() => setGrid(!grid)}
+        />
       </View>
-
-      {/* Overlay: viewfinder corners */}
-      <View style={styles.viewfinder} pointerEvents="none">
-        <View style={[styles.corner, styles.cornerTL]} />
-        <View style={[styles.corner, styles.cornerTR]} />
-        <View style={[styles.corner, styles.cornerBL]} />
-        <View style={[styles.corner, styles.cornerBR]} />
-      </View>
-
-      {/* Overlay: bottom capture button */}
-      <View style={[styles.bottomBar, { paddingBottom: (bottom || spacing.lg) + spacing.md }]}>
-        {captureError ? (
-          <Text style={[styles.hint, { color: '#FF6B6B' }]}>Camera failed — tap to try again</Text>
-        ) : (
-          <Text style={styles.hint}>Position the location in frame</Text>
+      <View
+        style={[s.fill, s.center, { borderRadius: 25, overflow: 'hidden', backgroundColor: '#191C1B' }]}
+      >
+        {focused && (
+          <CameraView
+            style={StyleSheet.absoluteFill}
+            facing={facing}
+            ref={camera}
+            onCameraReady={() => setReady(true)}
+            onMountError={() => setError('Camera unavailable. Try another camera or device.')}
+          />
         )}
+        {grid && (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {(['33%', '66%'] as const).map((pos) => (
+              <View key={pos} style={StyleSheet.absoluteFill}>
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: pos,
+                    height: '100%',
+                    width: 1,
+                    backgroundColor: '#FFFFFF60',
+                  }}
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: pos,
+                    width: '100%',
+                    height: 1,
+                    backgroundColor: '#FFFFFF60',
+                  }}
+                />
+              </View>
+            ))}
+          </View>
+        )}
+        {!ready && !error && <ActivityIndicator color={lime} />}
+        {!!error && (
+          <Text
+            accessibilityRole="alert"
+            style={[s.label, s.light, { backgroundColor: ink, padding: 15, borderRadius: 16 }]}
+          >
+            {error}
+          </Text>
+        )}
+      </View>
+      <View style={[s.split, { paddingHorizontal: 27, paddingVertical: 18 }]}>
+        <View style={{ width: 45 }} />
         <Pressable
-          style={[styles.captureButton, capturing && styles.captureButtonDisabled]}
-          onPress={handleCapture}
-          disabled={capturing}
+          accessibilityLabel="Take photo"
+          accessibilityRole="button"
+          disabled={!ready || taking}
+          onPress={shoot}
+          style={({ pressed }) => [
+            s.center,
+            { width: 82, height: 82, borderWidth: 3, borderColor: lime, borderRadius: 41 },
+            (pressed || !ready) && s.press,
+          ]}
         >
-          {capturing ? (
-            <ActivityIndicator color={colors.textPrimary} />
+          {taking ? (
+            <ActivityIndicator color={lime} />
           ) : (
-            <View style={styles.captureInner} />
+            <View style={{ width: 66, height: 66, backgroundColor: 'white', borderRadius: 33 }} />
           )}
         </Pressable>
+        <Round
+          icon="refresh-cw"
+          label="Switch camera"
+          onPress={() => {
+            if (!taking) {
+              setReady(false)
+              setError('')
+              setFacing(facing === 'back' ? 'front' : 'back')
+            }
+          }}
+        />
+      </View>
+      <View style={[s.row, s.center]}>
+        <Feather name="lock" size={13} color="#BED0C8" />
+        <Text style={[s.meta, { color: '#BED0C8' }]}>Only you can see this preview</Text>
       </View>
     </View>
-  );
+  )
 }

@@ -19,7 +19,7 @@ export async function createCapture(c: Context) {
     chapterId: formData.get('chapterId'),
     lat: formData.get('lat'),
     lng: formData.get('lng'),
-    note: formData.get('note'),
+    note: formData.get('note') ?? undefined,
   })
 
   if (!parsed.success) {

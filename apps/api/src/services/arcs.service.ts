@@ -168,6 +168,7 @@ export async function getMyArcCaptures(userId: string, arcId: string) {
               note: capture.note,
               coinsEarned: capture.coinsEarned,
               capturedAt: capture.capturedAt,
+              isPublic: capture.isPublic,
             }
           : null,
       }

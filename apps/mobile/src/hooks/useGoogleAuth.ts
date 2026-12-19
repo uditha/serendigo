@@ -58,7 +58,7 @@ export function useGoogleAuth(onSuccess: (result: GoogleAuthResult) => void) {
 
   useEffect(() => {
     if (!response || response.type !== 'success') {
-      if (response?.type === 'error' || response?.type === 'dismiss') {
+      if (response && response.type !== 'success') {
         setError(response.type === 'error' ? 'Google sign-in failed' : null)
         setLoading(false)
       }
@@ -82,7 +82,7 @@ export function useGoogleAuth(onSuccess: (result: GoogleAuthResult) => void) {
 
     exchangeCodeAsync(
       { clientId: iosClientId, code, redirectUri, extraParams: { code_verifier: codeVerifier } },
-      discovery
+      discovery,
     )
       .then((tokenResponse) => {
         if (!tokenResponse.accessToken) {
@@ -123,12 +123,18 @@ export function useGoogleAuth(onSuccess: (result: GoogleAuthResult) => void) {
     }
   }
 
-  function signInWithGoogle() {
+  async function signInWithGoogle() {
     setError(null)
     setLoading(true)
     // Capture codeVerifier now — request object may change after re-renders
     codeVerifierRef.current = request?.codeVerifier
-    promptAsync()
+    try {
+      const authResult = await promptAsync()
+      if (authResult.type !== 'success') setLoading(false)
+    } catch {
+      setError('Could not open Google sign-in. Try signing in with email.')
+      setLoading(false)
+    }
   }
 
   return { signInWithGoogle, loading, error, ready: !!request }

@@ -14,13 +14,13 @@ const baseColors = {
 
 export const lightColors = {
   ...baseColors,
-  surface: '#F7F0E3',
-  surfaceWhite: '#FDFAF5',
+  surface: '#F3F5F2',
+  surfaceWhite: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
-  border: '#E5DDD0',
-  textPrimary: '#1A1A2E',
-  textSecondary: '#5A5A7A',
-  textTertiary: '#9A9AB0',
+  border: '#DDE2DF',
+  textPrimary: '#0C0D0E',
+  textSecondary: '#555E59',
+  textTertiary: '#68726D',
   success: '#2D6E4E',
   warning: '#B85C1A',
 } as const;
@@ -43,9 +43,13 @@ export const darkColors = {
 // Static fallback — used for non-reactive contexts (e.g. module-level constants)
 export const colors = lightColors;
 
-export type AppColors = typeof lightColors;
+export type AppColors = typeof lightColors | typeof darkColors;
 
 export const fonts = {
+  heavy: 'ManropeExtraBold',
+  bold: 'ManropeBold',
+  body: 'ManropeSemiBold',
+  medium: 'ManropeMedium',
   dmSerif: 'DMSerifDisplay_400Regular',
   spaceRegular: 'SpaceGrotesk_400Regular',
   spaceMedium: 'SpaceGrotesk_500Medium',
@@ -54,13 +58,13 @@ export const fonts = {
 } as const;
 
 export const typography = {
-  display: { fontFamily: fonts.dmSerif, fontSize: 40 },
-  h1: { fontFamily: fonts.dmSerif, fontSize: 28 },
-  h2: { fontFamily: fonts.spaceSemiBold, fontSize: 22 },
-  h3: { fontFamily: fonts.spaceSemiBold, fontSize: 18 },
-  body: { fontFamily: fonts.spaceRegular, fontSize: 16 },
-  caption: { fontFamily: fonts.spaceRegular, fontSize: 13 },
-  label: { fontFamily: fonts.spaceMedium, fontSize: 11, textTransform: 'uppercase' as const },
+  display: { fontFamily: fonts.heavy, letterSpacing: -2, fontSize: 40 },
+  h1: { fontFamily: fonts.heavy, letterSpacing: -1.4, fontSize: 28 },
+  h2: { fontFamily: fonts.heavy, letterSpacing: -0.6, fontSize: 22 },
+  h3: { fontFamily: fonts.heavy, letterSpacing: -0.6, fontSize: 18 },
+  body: { fontFamily: fonts.medium, fontSize: 16 },
+  caption: { fontFamily: fonts.medium, fontSize: 13 },
+  label: { fontFamily: fonts.bold,letterSpacing: 0.9, fontSize: 11, textTransform: 'uppercase' as const },
 } as const;
 
 export const spacing = {

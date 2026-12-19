@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useAuthStore } from '@/src/stores/authStore'
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL
 
@@ -6,28 +6,23 @@ if (!API_URL) {
   console.warn('[API] EXPO_PUBLIC_API_URL not set — requests will fail')
 }
 
-async function getToken(): Promise<string | null> {
-  try {
-    const raw = await AsyncStorage.getItem('auth-storage')
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
-    return parsed?.state?.token ?? null
-  } catch {
-    return null
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message)
   }
 }
 
-export async function fetchFromApi<T>(
-  path: string,
-  options?: RequestInit
-): Promise<T> {
-  const token = await getToken()
+export async function fetchFromApi<T>(path: string, options?: RequestInit): Promise<T> {
+  const token = useAuthStore.getState().token
 
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      'Origin': API_URL ?? 'http://localhost:3000',
+      Origin: API_URL ?? 'http://localhost:3000',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options?.headers,
     },
@@ -35,7 +30,7 @@ export async function fetchFromApi<T>(
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
-    throw new Error(body?.message ?? body?.error ?? `API error ${response.status}`)
+    throw new ApiError(response.status, body?.message ?? body?.error ?? `API error ${response.status}`)
   }
   return response.json()
 }
